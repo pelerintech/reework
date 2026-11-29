@@ -102,6 +102,8 @@ export function isMessage(value: unknown): value is Message {
 export interface ModelTextBlock {
   type: "text";
   text: string;
+  /** A provider signature that must be replayed with the text. */
+  textSignature?: string;
 }
 
 /** An image block inside a model message. */
@@ -117,6 +119,12 @@ export interface ModelToolCallBlock {
   id: string;
   name: string;
   args: unknown;
+  /** A provider signature that must be replayed with the call. */
+  thoughtSignature?: string;
+  /** A provider namespace for a dynamically loaded or namespaced tool. */
+  namespace?: string;
+  /** Why the model's arguments were not a valid JSON object, when it sent bad text. */
+  argumentsError?: string;
 }
 
 /** A block rework does not model; it passes through unchanged so a rewrite never drops it. */
@@ -132,21 +140,57 @@ export type ModelMessageBlock =
   | ModelToolCallBlock
   | ModelOtherBlock;
 
+/** A complete tool declaration carried on a system message. */
+export interface ModelToolDeclaration {
+  readonly name: string;
+  readonly description: string;
+  readonly parameters: unknown;
+  readonly constrainedSampling?: unknown;
+}
+
+/** A tool a system message removes by name. */
+export interface ModelToolReference {
+  readonly name: string;
+}
+
+/** Token usage carried on an assistant or tool-result message. */
+export interface ModelMessageUsage {
+  readonly input: number;
+  readonly output: number;
+  readonly cacheRead: number;
+  readonly cacheWrite: number;
+  readonly cacheWrite1h?: number;
+  readonly reasoning?: number;
+  readonly totalTokens: number;
+  readonly cost?: {
+    readonly input: number;
+    readonly output: number;
+    readonly cacheRead: number;
+    readonly cacheWrite: number;
+    readonly total: number;
+  };
+}
+
 /**
  * A message as a hook sees it. `user`/`assistant` are text (assistant may also
  * carry tool-call blocks); `toolResult` carries `toolCallId`, `text` and
  * `isError`. Content that rework does not model rides through as opaque
  * `{ type: "other" }` blocks.
+ *
+ * Every other field a durable message carries rides along: a `system` message's
+ * prompt sections and tool declarations, an `assistant` message's provider
+ * metadata and usage, and a `toolResult` message's details and usage. A hook
+ * that returns a message unchanged keeps them all.
  */
 export interface ModelMessage {
   role: "user" | "assistant" | "toolResult" | "system";
   content: string | readonly ModelMessageBlock[];
+  /** When the message was created. */
+  timestamp?: number;
   /** Present on a `toolResult` message: the call it answers. */
   toolCallId?: string;
   /** Present on a `toolResult` message: the tool that produced it. */
   toolName?: string;
-  /** Present on a `toolResult` message: when the result was created. */
-  timestamp?: number;
   /** Present on a `toolResult` message: whether the tool failed. */
   isError?: boolean;
   /**
@@ -159,6 +203,46 @@ export interface ModelMessage {
    * unattributed, never a human.
    */
   from?: Author;
+  /** Present on a `system` message: named prompt sections, `null` removes one. */
+  sections?: Record<string, string | null>;
+  /** Present on a `system` message: complete tool definitions it adds. */
+  toolsAdded?: readonly ModelToolDeclaration[];
+  /** Present on a `system` message: tools it removes by name. */
+  toolsRemoved?: readonly ModelToolReference[];
+  /** Present on an `assistant` message: the API that produced it. */
+  api?: string;
+  /** Present on an `assistant` message: the provider that produced it. */
+  provider?: string;
+  /** Present on an `assistant` message: the model that produced it. */
+  model?: string;
+  /** Present on an `assistant` message: the provider's response model, when reported. */
+  responseModel?: string;
+  /** Present on an `assistant` message: the provider's response id. */
+  responseId?: string;
+  /** Present on an `assistant` message: the provider-native effort level. */
+  providerThinkingLevel?: string;
+  /** Present on an `assistant` message: the effort level the loop requested. */
+  thinkingLevel?: string;
+  /** Present on an `assistant` message: provider diagnostics. */
+  diagnostics?: readonly unknown[];
+  /** Present on an `assistant` or `toolResult` message: token usage. */
+  usage?: ModelMessageUsage;
+  /** Present on an `assistant` message: why the response stopped. */
+  stopReason?: string;
+  /** Present on an `assistant` message: a provider handle for a deferred result. */
+  deferred?: unknown;
+  /** Present on an `assistant` message: the provider's error text. */
+  errorMessage?: string;
+  /** Present on an `assistant` message: the provider's raw stop reason. */
+  rawStopReason?: string;
+  /** Present on an `assistant` message: whether the model ended its turn. */
+  endTurn?: boolean;
+  /** Present on an `assistant` or `toolResult` message: how long it took. */
+  durationMs?: number;
+  /** Present on a `toolResult` message: the tool's structured details. */
+  details?: unknown;
+  /** Present on a `toolResult` message: calls the tool made to other tools. */
+  nestedCalls?: unknown;
 }
 
 // ---------------------------------------------------------------------------

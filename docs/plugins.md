@@ -160,6 +160,22 @@ cannot relabel input for the plugins after it.
 Trust caveat, as in [Authors](#authors): any holder of the API token can claim `kind: "human"`, so `from`
 records what the caller declared, not proof.
 
+### Message fields on hook messages
+
+A `beforeModelRequest` message carries every field the durable message carries. A `system` message
+carries its `sections`, `toolsAdded`, `toolsRemoved` and `timestamp`; `user`, `assistant` and `toolResult`
+messages carry their timestamps; an `assistant` message carries its provider metadata (`api`, `provider`,
+`model`, `stopReason` and the rest) and token usage; a `toolResult` message carries its `details`, usage
+and duration. A hook that returns a message unchanged, or a copy of it, keeps all of them.
+
+A system message's prompt fields ride with it as well. If a hook returns a `system` message without
+`sections`, `toolsAdded`, `toolsRemoved` or `timestamp`, core restores those fields from the system
+message it handed the hook at the same position among system messages; a field the hook supplies is used
+as given. A system message the hook adds gets no restored fields. So a hook may rewrite the system text —
+for example to append an instruction — without dropping the mission, the plugin sections or the tool
+declarations from the request. The same holds for a hook that edits an `assistant` message's content:
+spread the message it received to keep its provider metadata.
+
 A hook that presents non-human input to the model as data:
 
 ```ts

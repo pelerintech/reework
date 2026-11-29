@@ -34,6 +34,7 @@ import type {
   GateDecision,
   ModelCallUsage,
   ModelMessage,
+  ModelMessageBlock,
   ModelUsage,
   RunStopNotice,
   AgentStatus,
@@ -1811,9 +1812,12 @@ export function buildModelHooks(
       for (const p of plugins) {
         if (!p.hooks?.beforeModelRequest) continue;
         let next: { messages: ModelMessage[] } | { stop: string } | void;
+        let systemDefaults: SystemFields[] = [];
         try {
+          const input = await authoredRequestMessages(p.name, current, api, bindings);
+          systemDefaults = systemFieldsOf(input);
           next = await p.hooks.beforeModelRequest(
-            { messages: await authoredRequestMessages(p.name, current, api, bindings) },
+            { messages: input },
             makeHookContext(p.name, api, context, bindings),
           );
         } catch (err) {
@@ -1833,7 +1837,13 @@ export function buildModelHooks(
           await endRun(() => Promise.resolve(), (api as { signal?: AbortSignal }).signal);
           return undefined;
         }
-        current = next.messages.map(hookMessageTo);
+        let systemIndex = 0;
+        current = next.messages.map((message) =>
+          hookMessageTo(
+            message,
+            message.role === "system" ? systemDefaults[systemIndex++] : undefined,
+          ),
+        );
         replaced = true;
       }
       return replaced ? { messages: current } : undefined;
@@ -2168,12 +2178,29 @@ function authoredCompactionMessages(
   });
 }
 
+/** The system fields core restores when a hook returns a system message without them. */
+type SystemFields = Pick<ModelMessage, "sections" | "toolsAdded" | "toolsRemoved" | "timestamp">;
+
+/** The system messages' prompt fields, in order, as a hook saw them. */
+function systemFieldsOf(messages: readonly ModelMessage[]): SystemFields[] {
+  return messages
+    .filter((message) => message.role === "system")
+    .map((message) => ({
+      sections: message.sections,
+      toolsAdded: message.toolsAdded,
+      toolsRemoved: message.toolsRemoved,
+      timestamp: message.timestamp,
+    }));
+}
+
 /**
  * A message a hook returned. It keeps the author core handed it with only when
  * the hook returned that same object; any `from` the hook wrote is ignored.
+ * A system message without its prompt fields gets those of the system message
+ * the hook received at the same position.
  */
-function hookMessageTo(message: ModelMessage): Message {
-  const converted = reworkMessageTo(message);
+function hookMessageTo(message: ModelMessage, systemDefaults?: SystemFields): Message {
+  const converted = reworkMessageTo(message, systemDefaults);
   hookReturned.add(converted);
   const from = message.role === "user" ? handedAuthors.get(message) : undefined;
   if (from) keptAuthors.set(converted, from);
@@ -2192,69 +2219,92 @@ function withKeptAuthor(
   return handed(model, model.role === "user" ? keptAuthors.get(message) : undefined);
 }
 
+/** A durable message as a hook sees it, carrying every field the message has. */
 function reworkMessageFrom(message: Message): ModelMessage {
-  const role = message.role;
   const content = message.content;
-  if (role === "toolResult") {
-    const m: ModelMessage = {
+  if (message.role === "toolResult") {
+    const converted: ModelMessage = {
+      ...message,
       role: "toolResult",
       content: blocksToText(content as readonly { type: string; text?: string }[]),
     };
-    if (message.toolCallId) m.toolCallId = message.toolCallId;
-    if (message.toolName) m.toolName = message.toolName;
-    if (message.timestamp !== undefined) m.timestamp = message.timestamp;
-    if (message.isError === true) m.isError = true;
-    if (externalOfDetails((message as { details?: JsonValue }).details)) m.external = true;
-    return m;
+    if (externalOfDetails((message as { details?: JsonValue }).details)) converted.external = true;
+    return converted;
   }
   if (typeof content === "string") {
-    return { role, content };
+    return { ...message, content };
   }
   if (Array.isArray(content)) {
     const blocks: ModelMessage["content"] = content.map((block) => {
-      if (block.type === "text") return { type: "text", text: block.text } as const;
+      if (block.type === "text") return { ...block, type: "text", text: block.text } as const;
       if (block.type === "image") {
-        return { type: "image", data: block.data, mimeType: block.mimeType } as const;
+        return { ...block, type: "image", data: block.data, mimeType: block.mimeType } as const;
       }
       if (block.type === "toolCall") {
-        return {
-          type: "toolCall",
-          id: block.id,
-          name: block.name,
-          args: block.arguments,
-        } as const;
+        const { arguments: args, ...rest } = block;
+        return { ...rest, type: "toolCall", args } as const;
       }
       return { type: "other", raw: block } as const;
     });
-    return { role, content: blocks };
+    return { ...message, content: blocks };
   }
-  return { role, content: "" };
+  return { ...message, content: "" };
 }
 
-function reworkMessageTo(message: ModelMessage): Message {
+/** A hook message back as a durable message, keeping every field it carries. */
+function reworkMessageTo(message: ModelMessage, systemDefaults?: SystemFields): Message {
+  const { content, from: _from, external: _external, ...fields } = message;
   if (message.role === "toolResult") {
     return {
+      ...fields,
       role: "toolResult",
       toolCallId: message.toolCallId ?? "",
       toolName: message.toolName ?? "",
-      content: [{ type: "text", text: textOf(message.content) }],
+      content: [{ type: "text", text: textOf(content) }],
       isError: message.isError === true,
       timestamp: message.timestamp ?? 0,
     } as unknown as Message;
   }
-  if (typeof message.content === "string") {
-    return { role: message.role, content: message.content } as Message;
+  if (message.role === "system") {
+    const sections = message.sections ?? systemDefaults?.sections;
+    const toolsAdded = message.toolsAdded ?? systemDefaults?.toolsAdded;
+    const toolsRemoved = message.toolsRemoved ?? systemDefaults?.toolsRemoved;
+    return {
+      ...fields,
+      role: "system",
+      content: typeof content === "string" ? content : blocksFromRework(content),
+      ...(sections === undefined ? {} : { sections }),
+      ...(toolsAdded === undefined ? {} : { toolsAdded }),
+      ...(toolsRemoved === undefined ? {} : { toolsRemoved }),
+      timestamp: message.timestamp ?? systemDefaults?.timestamp ?? Date.now(),
+    } as Message;
   }
-  const blocks = message.content.map((block) => {
-    if (block.type === "text") return { type: "text", text: block.text };
-    if (block.type === "image")
-      return { type: "image", data: block.data, mimeType: block.mimeType };
+  if (typeof content === "string") {
+    return { ...fields, role: message.role, content } as Message;
+  }
+  return { ...fields, role: message.role, content: blocksFromRework(content) } as Message;
+}
+
+/** Convert hook content blocks back to the durable message's block shapes. */
+function blocksFromRework(
+  content: readonly ModelMessageBlock[],
+): Exclude<Message["content"], string> {
+  const blocks = content.map((block) => {
+    if (block.type === "text") {
+      const { type: _type, ...rest } = block;
+      return { ...rest, type: "text" as const };
+    }
+    if (block.type === "image") {
+      const { type: _type, ...rest } = block;
+      return { ...rest, type: "image" as const };
+    }
     if (block.type === "toolCall") {
-      return { type: "toolCall", id: block.id, name: block.name, arguments: block.args };
+      const { type: _type, args, ...rest } = block;
+      return { ...rest, type: "toolCall" as const, arguments: args };
     }
     return block.raw;
   });
-  return { role: message.role, content: blocks } as Message;
+  return blocks as Exclude<Message["content"], string>;
 }
 
 function blocksToText(content: readonly { type: string; text?: string }[]): string {
