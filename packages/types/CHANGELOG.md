@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.1](https://github.com/pelerintech/reework/compare/types-v1.4.0...types-v1.4.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* **core:** keep system prompt and message fields across request hooks ([daa0271](https://github.com/pelerintech/reework/commit/daa0271a5acbdcf3f8a7505dca56aa5a190116c6))
+* **core:** keep system prompt and message fields across request hooks ([2df2d3c](https://github.com/pelerintech/reework/commit/2df2d3c6539da16489519240bdb70ac234b5b584))
+
 ## [1.4.0](https://github.com/pelerintech/reework/compare/types-v1.3.0...types-v1.4.0) (2026-11-24)
 
 

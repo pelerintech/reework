@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.2.2](https://github.com/pelerintech/reework/compare/client-v1.2.1...client-v1.2.2) (2026-11-29)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @reework/types bumped to 1.4.1
+
 ## [1.2.1](https://github.com/pelerintech/reework/compare/client-v1.2.0...client-v1.2.1) (2026-11-24)
 
 

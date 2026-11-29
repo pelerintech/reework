@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.1.3](https://github.com/pelerintech/reework/compare/tui-v1.1.2...tui-v1.1.3) (2026-11-29)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @reework/client bumped to 1.2.2
+    * @reework/types bumped to 1.4.1
+
 ## [1.1.2](https://github.com/pelerintech/reework/compare/tui-v1.1.1...tui-v1.1.2) (2026-11-24)
 
 

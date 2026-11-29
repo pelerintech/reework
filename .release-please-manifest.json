@@ -1,6 +1,6 @@
 {
-  "packages/types": "1.4.0",
-  "packages/client": "1.2.1",
-  "packages/core": "1.6.0",
-  "packages/tui": "1.1.2"
+  "packages/types": "1.4.1",
+  "packages/client": "1.2.2",
+  "packages/core": "1.6.1",
+  "packages/tui": "1.1.3"
 }
