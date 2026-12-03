@@ -1,7 +1,10 @@
 // Plugin route guard: every guarded route under /plugins/<name> must need the
 // token for any path shape, while /open/ stays the only unauthenticated prefix.
-// Each bypass attempt also asserts the guarded handler never ran (a hit counter),
-// so a 404 from an unrelated miss cannot pass as a guard success.
+// Each bypass attempt also asserts the guarded handler never ran (a hit counter).
+// Line-terminator shapes must answer exactly 401: GHSA-h7mg-cq63-vhpq case 3 is
+// what the hono 4.13.16 fix corrects, and a 404 there means the guard middleware
+// was skipped. A 404 is tolerated only for the upper-case prefix and the
+// /open/-prefixed shapes, where the request legitimately misses after the guard.
 import { describe, expect, it } from "vitest";
 import { definePlugin } from "@reework/core";
 import { authHeaders, startTestAgent, testDefinition } from "./support/agent.ts";
@@ -69,25 +72,48 @@ function probePlugin(set: RouteSet) {
   return { plugin, hits };
 }
 
-/** Path shapes that must never reach a guarded handler without the token. */
-function guardedShapes(prefix: string, guardedPath: string): { label: string; path: string }[] {
+/**
+ * Path shapes that must never reach a guarded handler without the token.
+ *
+ * Covers GHSA-h7mg-cq63-vhpq case 3 (encoded line terminators), plus dot
+ * segments, encoded separators, case and slashes. Case 1 is not applicable:
+ * core's guard wildcard has no parameter, so it has no explicit default pattern
+ * to disagree with. Case 2 is not applicable either: core registers plugin
+ * routes with `app.route()` on a plain prefix, not an `/admin*` route shape.
+ */
+function guardedShapes(
+  prefix: string,
+  guardedPath: string,
+): { label: string; path: string; exact401: boolean }[] {
   const bare = guardedPath.replace(/^\//, "");
   const shapes = [
-    { label: "plain", path: `${prefix}${guardedPath}` },
-    { label: "trailing slash", path: `${prefix}${guardedPath}/` },
-    { label: "double slash", path: `${prefix}//${bare}` },
-    { label: "upper-case prefix", path: `${prefix.toUpperCase()}${guardedPath}` },
-    { label: "dot segment via /open/", path: `${prefix}/open/../${bare}` },
-    { label: "encoded dot segment via /open/", path: `${prefix}/open/%2e%2e/${bare}` },
-    { label: "encoded slash", path: `${prefix}/open%2F${bare}` },
-    { label: "encoded backslash", path: `${prefix}${guardedPath}%5C` },
-    { label: "encoded LF", path: `${prefix}${guardedPath}%0A` },
-    { label: "encoded CR", path: `${prefix}${guardedPath}%0D` },
-    { label: "encoded line separator", path: `${prefix}${guardedPath}%E2%80%A8` },
-    { label: "encoded paragraph separator", path: `${prefix}${guardedPath}%E2%80%A9` },
-    { label: "encoded LF inside a segment", path: `${prefix}/item/7%0A` },
-    { label: "encoded CRLF inside a segment", path: `${prefix}/item/7%0D%0A` },
-    { label: "encoded LF under a wildcard", path: `${prefix}/files/x%0A` },
+    { label: "plain", path: `${prefix}${guardedPath}`, exact401: true },
+    { label: "trailing slash", path: `${prefix}${guardedPath}/`, exact401: true },
+    { label: "double slash", path: `${prefix}//${bare}`, exact401: true },
+    {
+      label: "upper-case prefix",
+      path: `${prefix.toUpperCase()}${guardedPath}`,
+      exact401: false,
+    },
+    { label: "dot segment via /open/", path: `${prefix}/open/../${bare}`, exact401: false },
+    {
+      label: "encoded dot segment via /open/",
+      path: `${prefix}/open/%2e%2e/${bare}`,
+      exact401: false,
+    },
+    { label: "encoded slash", path: `${prefix}/open%2F${bare}`, exact401: false },
+    { label: "encoded backslash", path: `${prefix}${guardedPath}%5C`, exact401: true },
+    { label: "encoded LF", path: `${prefix}${guardedPath}%0A`, exact401: true },
+    { label: "encoded CR", path: `${prefix}${guardedPath}%0D`, exact401: true },
+    { label: "encoded line separator", path: `${prefix}${guardedPath}%E2%80%A8`, exact401: true },
+    {
+      label: "encoded paragraph separator",
+      path: `${prefix}${guardedPath}%E2%80%A9`,
+      exact401: true,
+    },
+    { label: "encoded LF inside a segment", path: `${prefix}/item/7%0A`, exact401: true },
+    { label: "encoded CRLF inside a segment", path: `${prefix}/item/7%0D%0A`, exact401: true },
+    { label: "encoded LF under a wildcard", path: `${prefix}/files/x%0A`, exact401: true },
   ];
   return shapes;
 }
@@ -100,11 +126,19 @@ describe("plugin route guard: guarded routes need the token for every path shape
       const prefix = `/plugins/${set.name}`;
       for (const shape of guardedShapes(prefix, set.guardedPath)) {
         const response = await agent.app.request(shape.path);
-        expect(
-          [401, 404].includes(response.status),
-          `${shape.label} (${shape.path}) answered ${response.status}`,
-        ).toBe(true);
-        expect(hits[set.guardedHit], `${shape.label} reached the guarded handler`).toBe(0);
+        if (shape.exact401) {
+          expect
+            .soft(response.status, `${shape.label} (${shape.path}) answered ${response.status}`)
+            .toBe(401);
+        } else {
+          expect
+            .soft(
+              [401, 404].includes(response.status),
+              `${shape.label} (${shape.path}) answered ${response.status}`,
+            )
+            .toBe(true);
+        }
+        expect.soft(hits[set.guardedHit], `${shape.label} reached the guarded handler`).toBe(0);
       }
       // The advisory only affects RegExpRouter; a regression guard that silently
       // ran on TrieRouter would prove nothing.
