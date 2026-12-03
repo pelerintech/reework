@@ -1,53 +1,41 @@
 name: reesec security scan
 on:
   pull_request:
+  push:
     branches: [main]
 permissions:
   contents: read
+  statuses: write
+  checks: write
   pull-requests: write
   issues: write
-  checks: write
-  statuses: write
 jobs:
   reesec:
     # release-please version bumps carry no code to review
     if: ${{ !startsWith(github.head_ref, 'release-please--') }}
     runs-on: ubuntu-latest
+    container: ghcr.io/reesec-dev/agent:latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          fetch-depth: 1
       - name: reesec feed cache
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .reesec/feeds
           key: reesec-feeds-${{ runner.os }}-${{ github.run_id }}
           restore-keys: reesec-feeds-${{ runner.os }}-
       - name: reesec security scan
         env:
+          REESEC_API_URL: https://app.reesec.dev
           REESEC_API_KEY: ${{ secrets.REESEC_API_KEY }}
+          REESEC_CACHE_DIR: .reesec/feeds
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REESEC_REVIEW: "1"
-        run: |
-          docker run --rm \
-            -v "$GITHUB_WORKSPACE:/workspace" \
-            -v "$GITHUB_EVENT_PATH:$GITHUB_EVENT_PATH:ro" \
-            -e GITHUB_EVENT_PATH \
-            -e REESEC_CACHE_DIR=/workspace/.reesec/feeds \
-            -e REESEC_API_URL=https://app.reesec.dev \
-            -e REESEC_API_KEY \
-            -e GITHUB_REPOSITORY \
-            -e GITHUB_SHA \
-            -e GITHUB_REF \
-            -e GITHUB_REF_NAME \
-            -e GITHUB_BASE_REF \
-            -e GITHUB_EVENT_NAME \
-            -e REESEC_REVIEW \
-            -e GITHUB_TOKEN \
-            ghcr.io/reesec-dev/agent:latest
-      # The scan writes its report and scanner output into the mounted workspace; keep
-      # them as an artifact so a failed scanner step can be read (raw/ holds scanner
-      # output only, with gitleaks findings redacted by the scanner).
+          REESEC_REVIEW: ${{ github.event_name == 'pull_request' && '1' || '0' }}
+        run: reesec-agent .
+      # The scan writes its report and scanner output into the workspace; keep them as an
+      # artifact so a failed scanner step can be read (raw/ holds scanner output only, with
+      # gitleaks findings redacted by the scanner).
       - name: reesec report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
