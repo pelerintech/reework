@@ -17,6 +17,11 @@ permissions:
   checks: write
   pull-requests: write
   issues: write
+concurrency:
+  # A new push to a pull request cancels the run it replaces; each main commit runs to the end.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   reesec:
     # release-please PRs and the release commit they merge carry no code to review
