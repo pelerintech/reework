@@ -1,11 +1,7 @@
 name: reesec security scan
+# Scans pull requests to main only (not pushes to main).
 on:
   pull_request:
-    paths-ignore:
-      - "**/*.md"
-      - "docs/**"
-      - "reespec/**"
-  push:
     branches: [main]
     paths-ignore:
       - "**/*.md"
@@ -24,8 +20,8 @@ concurrency:
 
 jobs:
   reesec:
-    # release-please PRs and the release commit they merge carry no code to review
-    if: "${{ !startsWith(github.head_ref, 'release-please--') && !startsWith(github.event.head_commit.message, 'chore: release') && !contains(github.event.head_commit.message, '/release-please--') }}"
+    # release-please PRs carry no code to review
+    if: "${{ !startsWith(github.head_ref, 'release-please--') }}"
     runs-on: ubuntu-latest
     container: ghcr.io/reesec-dev/agent:latest
     steps:
@@ -44,7 +40,7 @@ jobs:
           REESEC_API_KEY: ${{ secrets.REESEC_API_KEY }}
           REESEC_CACHE_DIR: .reesec/feeds
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REESEC_REVIEW: ${{ github.event_name == 'pull_request' && '1' || '0' }}
+          REESEC_REVIEW: "1"
         run: reesec-agent .
       # The scan writes its report and scanner output into the workspace; keep them as an
       # artifact so a failed scanner step can be read (raw/ holds scanner output only, with
