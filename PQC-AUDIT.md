@@ -28,7 +28,7 @@ and `@reework/client`'s calls to the agent `baseUrl`. All go through Node's `fet
 the key exchange is the runtime's, not the repo's.
 
 **Runtime versions.** No container image and no Dockerfile in this repo. Documented minimum:
-Node ≥ 22.18 (`package.json:engines`, every `packages/*/package.json:engines`, `README.md:15`).
+Node ≥ 22.18 at audit time; now Node ≥ 24 (`package.json:engines`, every `packages/*/package.json:engines`, `README.md:15`, CI).
 CI installs Node 22 (`setup-node` → 22.23.x). No Go, Python, Java, nginx or Traefik here.
 
 ## 2. Probes
@@ -146,9 +146,9 @@ X25519MLKEM768; Node 22.21.1/22.23.x and 24.x carry OpenSSL 3.5 and do so by def
 
 ## 5. Verdict
 
-In-transit key exchange is hybrid post-quantum on every connection we control: **no at the
-documented baseline** (Node ≥ 22.18 → OpenSSL 3.0.16, X25519 only), **yes** once the runtime
-is Node ≥ 22.21/24 (X25519MLKEM768 by default); inbound TLS is the operator's terminator.
+In-transit key exchange is hybrid post-quantum on every connection we control: **yes** — the
+supported baseline is now Node ≥ 24 (OpenSSL ≥ 3.5, `X25519MLKEM768` by default; maintainer
+decision 2026-12-03); inbound TLS is the operator's terminator.
 
 No P-256/Ed25519/secp256k1 signature or key remains in use that we control: **yes** — this repo
 uses no public-key signatures, keys or encryption at all (symmetric bearer token, SHA-256

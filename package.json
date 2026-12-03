@@ -46,7 +46,7 @@
     "ws": "^8.23.0"
   },
   "engines": {
-    "node": ">=22.18"
+    "node": ">=24"
   },
   "packageManager": "pnpm@10.16.0"
 }
