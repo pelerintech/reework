@@ -1,8 +1,16 @@
 name: reesec security scan
 on:
   pull_request:
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "reespec/**"
   push:
     branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "reespec/**"
 permissions:
   contents: read
   statuses: write
@@ -11,8 +19,8 @@ permissions:
   issues: write
 jobs:
   reesec:
-    # release-please version bumps carry no code to review
-    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
+    # release-please PRs and the release commit they merge carry no code to review
+    if: "${{ !startsWith(github.head_ref, 'release-please--') && !startsWith(github.event.head_commit.message, 'chore: release') && !contains(github.event.head_commit.message, '/release-please--') }}"
     runs-on: ubuntu-latest
     container: ghcr.io/reesec-dev/agent:latest
     steps:
