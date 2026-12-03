@@ -1,16 +1,9 @@
 name: CI
 
-# Docs- and reespec-only changes run no CI. Release-please PRs, and the release commit they merge,
-# run nothing: they only bump versions and changelogs, and the Release workflow verifies before
-# it publishes.
+# Runs on pull requests to main only; docs- and reespec-only changes and release-please PRs run
+# nothing. The Release workflow verifies the merged main before it publishes.
 on:
   pull_request:
-    branches: [main]
-    paths-ignore:
-      - "**/*.md"
-      - "docs/**"
-      - "reespec/**"
-  push:
     branches: [main]
     paths-ignore:
       - "**/*.md"
@@ -39,7 +32,7 @@ jobs:
 
   test:
     name: vp test (85% coverage gate)
-    if: "${{ (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release-please--')) || (github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'chore: release') && !contains(github.event.head_commit.message, '/release-please--')) }}"
+    if: "${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release-please--') }}"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
