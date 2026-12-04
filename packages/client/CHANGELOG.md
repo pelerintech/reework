@@ -1,5 +1,29 @@
 # Changelog
 
+## [2.0.0](https://github.com/pelerintech/reework/compare/client-v1.2.2...client-v2.0.0) (2026-12-04)
+
+
+### ⚠ BREAKING CHANGES
+
+* core, client, tui and types now require Node >= 24.
+
+### Features
+
+* require Node 24 ([c93f2de](https://github.com/pelerintech/reework/commit/c93f2de2663637ca7a8c4d5f65219497dbfa0e3b))
+
+
+### Bug Fixes
+
+* **core:** take the patched @hono/node-server and ws releases ([dfd3cdd](https://github.com/pelerintech/reework/commit/dfd3cdd3af2c991e70e160c3a83b4170c7a53af2))
+* **core:** take the patched @hono/node-server and ws releases ([102d5e9](https://github.com/pelerintech/reework/commit/102d5e9086f81172625cf28c8d70400bf1f18b10))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @reework/types bumped to 2.0.0
+
 ## [1.2.2](https://github.com/pelerintech/reework/compare/client-v1.2.1...client-v1.2.2) (2026-11-29)
 
 
