@@ -1,5 +1,33 @@
 # Changelog
 
+## [2.0.0](https://github.com/pelerintech/reework/compare/core-v1.6.1...core-v2.0.0) (2026-12-04)
+
+
+### ⚠ BREAKING CHANGES
+
+* core, client, tui and types now require Node >= 24.
+
+### Features
+
+* require Node 24 ([c93f2de](https://github.com/pelerintech/reework/commit/c93f2de2663637ca7a8c4d5f65219497dbfa0e3b))
+
+
+### Bug Fixes
+
+* **core:** bump hono to 4.13.23 ([a857caa](https://github.com/pelerintech/reework/commit/a857caa6c0c60c2da9f4d3da48f8c5aa7a260a5b))
+* **core:** close the plugin route guard gap and account for the scan findings ([a46c2ca](https://github.com/pelerintech/reework/commit/a46c2ca47eb69cd346bbcef1c4187d55041f79b3))
+* **core:** move @hono/node-server to 2.1.11 ([3a47401](https://github.com/pelerintech/reework/commit/3a47401a66265270b994b2aba92bba999aefa51b))
+* **core:** move @hono/node-server to 2.1.11 ([71936cd](https://github.com/pelerintech/reework/commit/71936cdb0f1548c588c0b88e24e06a95e55299eb))
+* **core:** take the patched @hono/node-server and ws releases ([dfd3cdd](https://github.com/pelerintech/reework/commit/dfd3cdd3af2c991e70e160c3a83b4170c7a53af2))
+* **core:** take the patched @hono/node-server and ws releases ([102d5e9](https://github.com/pelerintech/reework/commit/102d5e9086f81172625cf28c8d70400bf1f18b10))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @reework/types bumped to 2.0.0
+
 ## [1.6.1](https://github.com/pelerintech/reework/compare/core-v1.6.0...core-v1.6.1) (2026-11-29)
 
 

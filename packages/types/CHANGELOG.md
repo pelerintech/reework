@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0](https://github.com/pelerintech/reework/compare/types-v1.4.1...types-v2.0.0) (2026-12-04)
+
+
+### ⚠ BREAKING CHANGES
+
+* core, client, tui and types now require Node >= 24.
+
+### Features
+
+* require Node 24 ([c93f2de](https://github.com/pelerintech/reework/commit/c93f2de2663637ca7a8c4d5f65219497dbfa0e3b))
+
 ## [1.4.1](https://github.com/pelerintech/reework/compare/types-v1.4.0...types-v1.4.1) (2026-11-29)
 
 

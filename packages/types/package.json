@@ -1,6 +1,6 @@
 {
   "name": "@reework/types",
-  "version": "1.4.1",
+  "version": "2.0.0",
   "description": "Shared protocol vocabulary for reework agents: messages, events, proposals and the route table.",
   "keywords": [
     "ai-agents",
