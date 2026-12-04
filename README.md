@@ -12,7 +12,7 @@ resume the agent with the human's decision.
 | `@reework/client` | Protocol client for the TUI, agent projects, and external systems                 |
 | `@reework/tui`    | Terminal client (`reework-tui`): inbox of open gates and conversations            |
 
-Requires Node ≥ 22.18.
+Requires Node ≥ 24.
 
 ## Define and start an agent
 
