@@ -1,32 +1,62 @@
 name: reesec security scan
-# Scans pull requests to main only (not pushes to main).
+
+# Runs after the CI verify workflow succeeded on a pull request. The gate job then checks the
+# PR is open and ready for review, so drafts (and closed PRs) get no scan. A new push starts a
+# new verify run; the scan it replaces is cancelled.
 on:
-  pull_request:
-    branches: [main]
-    paths-ignore:
-      - "**/*.md"
-      - "docs/**"
-      - "reespec/**"
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
 permissions:
   contents: read
   statuses: write
   checks: write
   pull-requests: write
   issues: write
+
 concurrency:
-  # A new push to a pull request cancels the run it replaces; each main commit runs to the end.
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: reesec-${{ github.event.workflow_run.pull_requests[0].number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
+  gate:
+    name: ready PR gate
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.pr.outputs.ready }}
+    steps:
+      - name: require an open, ready pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+        run: |
+          ready=false
+          if [[ -n "$PR" ]]; then
+            # `state` is `open` and `.draft` is false once the PR is ready for review.
+            state=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.state + " " + (.draft | tostring)')
+            if [[ "$state" == "open false" ]]; then
+              ready=true
+            fi
+          fi
+          echo "ready=$ready" >> "$GITHUB_OUTPUT"
+
   reesec:
-    # release-please PRs carry no code to review
-    if: "${{ !startsWith(github.head_ref, 'release-please--') }}"
+    needs: gate
+    if: needs.gate.outputs.ready == 'true'
     runs-on: ubuntu-latest
     container: ghcr.io/reesec-dev/agent:latest
     steps:
+      # workflow_run is privileged: scan the verified PR head, never a downloaded artifact.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          repository: ${{ github.event.workflow_run.head_repository.full_name }}
+          ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 1
       - name: reesec feed cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

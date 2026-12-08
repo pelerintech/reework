@@ -1,7 +1,8 @@
 name: CI
 
-# Runs on pull requests to main only; docs- and reespec-only changes and release-please PRs run
-# nothing. The Release workflow verifies the merged main before it publishes.
+# Lean verify: pull requests to main only (drafts included), plus a manual run. Docs- and
+# reespec-only changes and release-please PRs run nothing. The Release workflow packages the
+# merged main, so a merged commit is verified once, before merge.
 on:
   pull_request:
     branches: [main]
@@ -9,16 +10,17 @@ on:
       - "**/*.md"
       - "docs/**"
       - "reespec/**"
+  workflow_dispatch:
 
 concurrency:
-  # A new push to a pull request cancels the run it replaces; each main commit runs to the end.
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # A new push to a pull request cancels the run it replaces; manual runs are never cancelled.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
-  check:
-    name: vp check
-    if: "${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release-please--') }}"
+  verify:
+    name: verify
+    if: "${{ github.event_name == 'workflow_dispatch' || !startsWith(github.head_ref, 'release-please--') }}"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,37 +29,17 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm exec vp check
-
-  test:
-    name: vp test (85% coverage gate)
-    if: "${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release-please--') }}"
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm exec vp test --coverage
-
-  package:
-    name: package (build, shape, pack-smoke)
-    if: "${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release-please--') }}"
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - name: install
+        run: pnpm install --frozen-lockfile
+      - name: pr-title (commitlint)
+        if: "${{ github.event_name == 'pull_request' }}"
+        run: echo "${{ github.event.pull_request.title }}" | pnpm exec commitlint
+      - name: vp check
+        run: pnpm exec vp check
       - name: build
-        run: pnpm run build
+        run: pnpm build
+      - name: vp test (85% coverage gate)
+        run: pnpm exec vp test --coverage
       - name: check-dist
         run: node scripts/check-dist.mjs
       - name: publint
