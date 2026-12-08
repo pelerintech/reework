@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { applyFrame, createClient, emptyView } from "@reework/client";
 import type { ConversationView } from "@reework/client";
+import type { Proposal } from "@reework/types";
 import { Type, defineTool, definePlugin, gatedAction } from "@reework/core";
 import type { AgentDefinition } from "@reework/core";
 import {
@@ -144,6 +145,35 @@ describe("the conversation view", () => {
     await waitFor(() => state.proposalClosed === 1 && state.view.proposals.length === 0);
     close();
     await done();
+  });
+
+  it("drops a proposal from the view when its closed event arrives", () => {
+    const conversationId = "view-closed";
+    const proposal: Proposal = {
+      id: "p1",
+      conversationId,
+      title: "Deploy?",
+      audience: "human",
+      options: [{ id: "yes", label: "Yes" }],
+      acceptFreeForm: false,
+      createdAt: 1,
+    };
+    const view = { ...emptyView(conversationId), proposals: [proposal] };
+    const closed = applyFrame(view, {
+      kind: "events",
+      conversationId,
+      events: [
+        {
+          kind: "proposal_closed",
+          conversationId,
+          proposalId: proposal.id,
+          selectedOption: "yes",
+          instruction: null,
+          timestamp: 2,
+        },
+      ],
+    });
+    expect(closed.proposals).toEqual([]);
   });
 
   it("keeps the input author on the view's user message", async () => {
