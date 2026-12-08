@@ -75,7 +75,9 @@ export async function startTui(
     frame,
     type,
     async send(line) {
-      await type(...line.split(""), KEYS.enter);
+      // Ink's input handler inserts a whole chunk at once; writing the line as one chunk
+      // sends the same input without a settle delay per character.
+      await type(line, KEYS.enter);
     },
     async waitForFrame(check, timeoutMs = 8000) {
       const ok = (f: string) =>

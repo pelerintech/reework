@@ -69,10 +69,18 @@ async function setup() {
 }
 
 async function follow(client: ReturnType<typeof createClient>, id: string) {
-  const state = { view: emptyView(id) as ConversationView, snapshots: 0 };
+  const state = {
+    view: emptyView(id) as ConversationView,
+    snapshots: 0,
+    proposalClosed: 0,
+  };
   const watch = await client.watch(id, (frame) => {
     state.view = applyFrame(state.view, frame);
     if (frame.kind === "snapshot") state.snapshots += 1;
+    if (frame.kind === "events")
+      state.proposalClosed += frame.events.filter(
+        (event) => event.kind === "proposal_closed",
+      ).length;
   });
   await waitFor(() => state.snapshots === 1);
   return { state, close: () => watch.close() };
@@ -132,7 +140,8 @@ describe("the conversation view", () => {
       instruction: null,
       decidedBy: { kind: "human", name: "Ana" },
     });
-    await waitFor(() => state.view.proposals.length === 0);
+    // The decision reaches the view through the proposal_closed event, not only a snapshot.
+    await waitFor(() => state.proposalClosed === 1 && state.view.proposals.length === 0);
     close();
     await done();
   });

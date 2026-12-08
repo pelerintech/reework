@@ -67,6 +67,7 @@ export async function startFakeEmbeddings(): Promise<FakeEmbeddings> {
         reply.items ?? (reply.embeddings ?? []).map((embedding, index) => ({ embedding, index }));
       const send = () => {
         load.inFlight -= 1;
+        if (res.destroyed) return;
         if (reply.raw !== undefined) {
           res.writeHead(200, { "content-type": "application/json" });
           res.end(reply.raw);
@@ -112,7 +113,11 @@ export async function startFakeEmbeddings(): Promise<FakeEmbeddings> {
     respond: (...replies) => queue.push(...replies),
     close: () => {
       for (const timer of timers) clearTimeout(timer);
-      return new Promise<void>((resolve) => server.close(() => resolve()));
+      return new Promise<void>((resolve) => {
+        server.close(() => resolve());
+        // A pending upstream request holds its socket open after its timer was cleared.
+        server.closeAllConnections();
+      });
     },
   };
   open.push(fake);

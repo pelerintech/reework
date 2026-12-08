@@ -109,11 +109,24 @@ export async function startFakeGateway(config: FakeGatewayConfig): Promise<FakeG
           headers.set(key, value);
         }
         headers.set("authorization", `Bearer ${upstream.apiKey}`);
-        const forwarded = await fetch(`${upstream.baseUrl}${suffix}`, {
-          method: req.method ?? "POST",
-          headers,
-          ...(raw ? { body: raw } : {}),
+        // Abort the upstream fetch when the client goes away (timeout/abort tests), so a
+        // pending socket cannot hold the server open or reject after the test finished.
+        const controller = new AbortController();
+        res.once("close", () => {
+          if (!res.writableEnded) controller.abort();
         });
+        let forwarded: Response;
+        try {
+          forwarded = await fetch(`${upstream.baseUrl}${suffix}`, {
+            method: req.method ?? "POST",
+            headers,
+            ...(raw ? { body: raw } : {}),
+            signal: controller.signal,
+          });
+        } catch (error) {
+          if (controller.signal.aborted) return;
+          return reply(res, 502, { error: "upstream failed" });
+        }
         res.writeHead(forwarded.status, {
           "content-type": forwarded.headers.get("content-type") ?? "text/event-stream",
         });
@@ -128,7 +141,13 @@ export async function startFakeGateway(config: FakeGatewayConfig): Promise<FakeG
   const fake: FakeGateway = {
     url: `http://127.0.0.1:${port}`,
     requests,
-    close: () => new Promise((resolve) => server.close(() => resolve())),
+    // A client that aborted (timeout) leaves its socket open while the upstream fetch is
+    // still in flight; close waits for it. Destroy connections so cleanup is immediate.
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.close(() => resolve());
+        server.closeAllConnections();
+      }),
   };
   open.push(fake);
   return fake;

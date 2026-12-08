@@ -10,7 +10,8 @@ import { eventually } from "./support/wait.ts";
 // A snapshot larger than the socket's send buffer, so a paused client leaves
 // buffered bytes on the server side. A later small event then overflows in the
 // flush path rather than at enqueue.
-const HUGE_TITLE = "slow ".repeat(4_000_000);
+// ~8 MB: far beyond the paused socket's send buffer, without serialising 20 MB.
+const HUGE_TITLE = "slow ".repeat(1_600_000);
 const MAX_BUFFERED_BYTES = 1000;
 
 function deployTool() {
