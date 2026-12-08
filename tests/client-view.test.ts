@@ -147,8 +147,8 @@ describe("the conversation view", () => {
     await done();
   });
 
-  it("drops a proposal from the view when its closed event arrives", () => {
-    const conversationId = "view-closed";
+  it("adds an opened proposal once and drops it on its closed event", () => {
+    const conversationId = "view-proposals";
     const proposal: Proposal = {
       id: "p1",
       conversationId,
@@ -158,8 +158,28 @@ describe("the conversation view", () => {
       acceptFreeForm: false,
       createdAt: 1,
     };
-    const view = { ...emptyView(conversationId), proposals: [proposal] };
-    const closed = applyFrame(view, {
+    const openedEvent = {
+      kind: "proposal_opened" as const,
+      conversationId,
+      proposal,
+      timestamp: 1,
+    };
+    const opened = applyFrame(emptyView(conversationId), {
+      kind: "events",
+      conversationId,
+      events: [openedEvent],
+    });
+    expect(opened.proposals).toEqual([proposal]);
+    // A repeated opened event keeps the existing proposal (and is the same view).
+    const again = applyFrame(opened, {
+      kind: "events",
+      conversationId,
+      events: [openedEvent],
+    });
+    expect(again).toBe(opened);
+    expect(again.proposals).toHaveLength(1);
+
+    const closed = applyFrame(again, {
       kind: "events",
       conversationId,
       events: [
