@@ -57,7 +57,8 @@ jobs:
         with:
           repository: ${{ github.event.workflow_run.head_repository.full_name }}
           ref: ${{ github.event.workflow_run.head_sha }}
-          fetch-depth: 1
+          # Full history lets the scan find the merge base of the verified head.
+          fetch-depth: 0
       - name: reesec feed cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

@@ -53,9 +53,14 @@ describe("CI verify workflow", () => {
     expect(Object.keys(ci.on ?? {})).toEqual(["pull_request", "workflow_dispatch"]);
     const pullRequest = ci.on?.pull_request as {
       branches?: string[];
+      types?: string[];
       "paths-ignore"?: string[];
     };
     expect(pullRequest.branches).toEqual(["main"]);
+    // Opened covers drafts; ready_for_review re-verifies so the scan can follow.
+    expect(pullRequest.types).toEqual(
+      expect.arrayContaining(["opened", "synchronize", "reopened", "ready_for_review"]),
+    );
     expect(pullRequest["paths-ignore"]).toEqual(
       expect.arrayContaining(["**/*.md", "docs/**", "reespec/**"]),
     );

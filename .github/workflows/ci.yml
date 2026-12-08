@@ -6,6 +6,9 @@ name: CI
 on:
   pull_request:
     branches: [main]
+    # A draft verifies like any PR; marking it ready re-runs verify so the security scan,
+    # which starts after a successful verify, can run on the ready PR.
+    types: [opened, synchronize, reopened, ready_for_review]
     paths-ignore:
       - "**/*.md"
       - "docs/**"

@@ -123,7 +123,7 @@ export async function startFakeGateway(config: FakeGatewayConfig): Promise<FakeG
             ...(raw ? { body: raw } : {}),
             signal: controller.signal,
           });
-        } catch (error) {
+        } catch {
           if (controller.signal.aborted) return;
           return reply(res, 502, { error: "upstream failed" });
         }
