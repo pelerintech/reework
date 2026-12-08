@@ -43,7 +43,7 @@ async function askAll(agent: Awaited<ReturnType<typeof agentOn>>, count: number)
 describe("endpoint concurrency", () => {
   it("keeps at most maxConcurrentRequests in flight and answers everyone", async () => {
     const llm = await startFakeLlm();
-    llm.script(...[1, 2, 3].map((n) => ({ text: `answer ${n}`, delayMs: 200 })));
+    llm.script(...[1, 2, 3].map((n) => ({ text: `answer ${n}`, delayMs: 100 })));
     const agent = await agentOn(llm, { maxConcurrentRequests: 2 });
     const answers = await askAll(agent, 3);
     expect(answers.every((a) => a.message !== undefined)).toBe(true);
@@ -52,7 +52,7 @@ describe("endpoint concurrency", () => {
 
   it("does not delay requests without a limit", async () => {
     const llm = await startFakeLlm();
-    llm.script(...[1, 2, 3].map((n) => ({ text: `answer ${n}`, delayMs: 600 })));
+    llm.script(...[1, 2, 3].map((n) => ({ text: `answer ${n}`, delayMs: 200 })));
     const agent = await agentOn(llm, {});
     await askAll(agent, 3);
     expect(llm.load.peak).toBe(3);
@@ -89,10 +89,10 @@ describe("endpoint concurrency", () => {
 
   it("does not count the wait for a slot against the stream timeout", async () => {
     const llm = await startFakeLlm();
-    // Each request answers well within the timeout; the third waits ~600 ms for its slot,
-    // which (were it counted) would exceed the 500 ms stream timeout.
-    llm.script(...[1, 2, 3].map((n) => ({ text: `answer ${n}`, delayMs: 300 })));
-    const agent = await agentOn(llm, { maxConcurrentRequests: 1 }, { timeoutMs: 500 });
+    // Each request answers well within the timeout; the third waits ~200 ms for its slot,
+    // which (were it counted) would exceed the 150 ms stream timeout.
+    llm.script(...[1, 2, 3].map((n) => ({ text: `answer ${n}`, delayMs: 100 })));
+    const agent = await agentOn(llm, { maxConcurrentRequests: 1 }, { timeoutMs: 150 });
     const answers = await askAll(agent, 3);
     expect(answers.every((a) => a.message !== undefined)).toBe(true);
     expect(llm.load.peak).toBe(1);

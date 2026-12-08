@@ -17,7 +17,7 @@ const definition: AgentDefinition = {
 describe("streamed message ids", () => {
   it("gives every delta of an answer its message's id, and each answer its own id", async () => {
     const model = scriptedModel("m1", { tokensPerSecond: 100, tokenSize: { min: 2, max: 2 } });
-    const long = (word: string) => Array.from({ length: 60 }, () => word).join(" ");
+    const long = (word: string) => Array.from({ length: 40 }, () => word).join(" ");
     model.respond([text(long("alpha")), text(long("beta"))]);
     const { agent, token, dispose } = await startTestAgent(definition, { models: model.models });
     const { port, close } = await agent.listen(0);

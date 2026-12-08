@@ -44,9 +44,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Trusted publishing (OIDC) needs npm CLI >= 11.5.1.
       - run: npm install -g npm@^11.15.0
-      # No vp check: format and lint cannot change between the merged PR and the release commit.
-      # vp test stays: it is the only test of the merged main.
-      - run: pnpm exec vp test
+      # No vp check or test: main requires PR branches to be up to date before merge, so the
+      # merged tree passed verify. Only build and package checks run on the version bump.
       - run: pnpm build
       - run: pnpm check:packages
       - run: pnpm smoke:pack
