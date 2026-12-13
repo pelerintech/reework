@@ -59,11 +59,15 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha }}
           # Full history lets the scan find the merge base of the verified head.
           fetch-depth: 0
+      # One cache entry per day: a run-id key never matches, so every run would save a new copy.
+      - name: reesec feed cache key
+        id: feedkey
+        run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
       - name: reesec feed cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .reesec/feeds
-          key: reesec-feeds-${{ runner.os }}-${{ github.run_id }}
+          key: reesec-feeds-${{ runner.os }}-${{ steps.feedkey.outputs.day }}
           restore-keys: reesec-feeds-${{ runner.os }}-
       - name: reesec security scan
         env:
