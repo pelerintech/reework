@@ -85,7 +85,11 @@ export async function startFakeHttp(host = "127.0.0.1"): Promise<FakeHttp> {
     url: `http://${authority}:${port}`,
     requests,
     respond: (...replies) => queue.push(...replies),
-    close: () => new Promise((resolve) => server.close(() => resolve())),
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.close(() => resolve());
+        server.closeAllConnections();
+      }),
   };
   open.push(fake);
   return fake;

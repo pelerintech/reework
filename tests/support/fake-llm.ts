@@ -122,6 +122,7 @@ export async function startFakeLlm(): Promise<FakeLlm> {
   const requests: RecordedRequest[] = [];
   const load = { inFlight: 0, peak: 0 };
   const queue: FakeReply[] = [];
+  const timers = new Map<NodeJS.Timeout, () => void>();
   const server = createServer((req, res) => {
     let raw = "";
     req.on("data", (chunk) => (raw += chunk));
@@ -149,7 +150,16 @@ export async function startFakeLlm(): Promise<FakeLlm> {
         res.end(openAiToolCall(reply.toolCalls, "m1"));
         return;
       }
-      if (reply.delayMs) await new Promise((resolve) => setTimeout(resolve, reply.delayMs));
+      if (reply.delayMs) {
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(() => {
+            timers.delete(timer);
+            resolve();
+          }, reply.delayMs);
+          timers.set(timer, resolve);
+        });
+      }
+      if (res.destroyed) return;
       const model = typeof body.model === "string" ? body.model : "m1";
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
       res.end(
@@ -170,7 +180,17 @@ export async function startFakeLlm(): Promise<FakeLlm> {
     requests,
     load,
     script: (...replies) => queue.push(...replies),
-    close: () => new Promise((resolve) => server.close(() => resolve())),
+    close: () => {
+      for (const [timer, resolve] of timers) {
+        clearTimeout(timer);
+        resolve();
+      }
+      timers.clear();
+      return new Promise<void>((resolve) => {
+        server.close(() => resolve());
+        server.closeAllConnections();
+      });
+    },
   };
   open.push(fake);
   return fake;

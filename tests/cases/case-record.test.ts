@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { startTestAgent } from "@reework/core/testing";
 import { testDefinition } from "../support/agent.ts";
 
@@ -46,9 +46,12 @@ describe("every conversation is a case", () => {
   it("listCases returns every conversation newest first", async () => {
     const test = await startTestAgent(testDefinition());
     running.push(test);
+    // Same updatedAt for both, so the tie-break by id decides the order.
+    const clock = vi.spyOn(Date, "now").mockReturnValue(1_700_000_000_000);
     const a = await test.agent.host.createConversation();
     const b = await test.agent.host.createConversation();
     const list = await test.agent.host.listCases();
+    clock.mockRestore();
     expect(list.map((c) => c.id)).toEqual([b.id, a.id]);
     for (const c of list) {
       expect(c.status).toBe("open");

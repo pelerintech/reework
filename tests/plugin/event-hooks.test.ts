@@ -72,7 +72,7 @@ describe("event hooks: onInput", () => {
     const plugin = definePlugin("slow", () => ({
       hooks: {
         async onInput() {
-          await new Promise((resolve) => setTimeout(resolve, 2000));
+          await new Promise((resolve) => setTimeout(resolve, 500));
         },
       },
     }));
@@ -84,7 +84,7 @@ describe("event hooks: onInput", () => {
 
     const begun = Date.now();
     await client.submit(id, "hi");
-    expect(Date.now() - begun).toBeLessThan(1000);
+    expect(Date.now() - begun).toBeLessThan(250);
 
     await test.dispose();
   });
@@ -218,7 +218,7 @@ describe("event hooks around stopping", () => {
     const slow = definePlugin("slow", () => ({
       hooks: {
         async onInput() {
-          await new Promise((resolve) => setTimeout(resolve, 300));
+          await new Promise((resolve) => setTimeout(resolve, 100));
           log.push("input-done");
         },
       },

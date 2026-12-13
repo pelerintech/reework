@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { applyFrame, createClient, emptyView } from "@reework/client";
 import type { ConversationView } from "@reework/client";
+import type { Proposal } from "@reework/types";
 import { Type, defineTool, definePlugin, gatedAction } from "@reework/core";
 import type { AgentDefinition } from "@reework/core";
 import {
@@ -69,10 +70,18 @@ async function setup() {
 }
 
 async function follow(client: ReturnType<typeof createClient>, id: string) {
-  const state = { view: emptyView(id) as ConversationView, snapshots: 0 };
+  const state = {
+    view: emptyView(id) as ConversationView,
+    snapshots: 0,
+    proposalClosed: 0,
+  };
   const watch = await client.watch(id, (frame) => {
     state.view = applyFrame(state.view, frame);
     if (frame.kind === "snapshot") state.snapshots += 1;
+    if (frame.kind === "events")
+      state.proposalClosed += frame.events.filter(
+        (event) => event.kind === "proposal_closed",
+      ).length;
   });
   await waitFor(() => state.snapshots === 1);
   return { state, close: () => watch.close() };
@@ -132,9 +141,59 @@ describe("the conversation view", () => {
       instruction: null,
       decidedBy: { kind: "human", name: "Ana" },
     });
-    await waitFor(() => state.view.proposals.length === 0);
+    // The decision reaches the view through the proposal_closed event, not only a snapshot.
+    await waitFor(() => state.proposalClosed === 1 && state.view.proposals.length === 0);
     close();
     await done();
+  });
+
+  it("adds an opened proposal once and drops it on its closed event", () => {
+    const conversationId = "view-proposals";
+    const proposal: Proposal = {
+      id: "p1",
+      conversationId,
+      title: "Deploy?",
+      audience: "human",
+      options: [{ id: "yes", label: "Yes" }],
+      acceptFreeForm: false,
+      createdAt: 1,
+    };
+    const openedEvent = {
+      kind: "proposal_opened" as const,
+      conversationId,
+      proposal,
+      timestamp: 1,
+    };
+    const opened = applyFrame(emptyView(conversationId), {
+      kind: "events",
+      conversationId,
+      events: [openedEvent],
+    });
+    expect(opened.proposals).toEqual([proposal]);
+    // A repeated opened event keeps the existing proposal (and is the same view).
+    const again = applyFrame(opened, {
+      kind: "events",
+      conversationId,
+      events: [openedEvent],
+    });
+    expect(again).toBe(opened);
+    expect(again.proposals).toHaveLength(1);
+
+    const closed = applyFrame(again, {
+      kind: "events",
+      conversationId,
+      events: [
+        {
+          kind: "proposal_closed",
+          conversationId,
+          proposalId: proposal.id,
+          selectedOption: "yes",
+          instruction: null,
+          timestamp: 2,
+        },
+      ],
+    });
+    expect(closed.proposals).toEqual([]);
   });
 
   it("keeps the input author on the view's user message", async () => {
